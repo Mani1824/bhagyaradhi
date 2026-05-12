@@ -6,7 +6,7 @@
 const { useState, useRef, useEffect } = React;
 
 // ── Constants ───────────────────────────────────────────
-const ADMIN_PASSWORD = "Bhagyaradhi@2024";
+const ADMIN_PASSWORD = "2026";
 const STORAGE_KEY    = "bhagyaradhi_data";
 
 const defaultData = {
