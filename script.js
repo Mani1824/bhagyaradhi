@@ -6,7 +6,7 @@
 const { useState, useRef } = React;
 
 // ── Constants ───────────────────────────────────────────
-const ADMIN_PASSWORD = "Bhagyaradhi@2024";
+const ADMIN_PASSWORD = "2026";
 
 const defaultData = {
   heroImage:    "https://images.unsplash.com/photo-1562774053-701939374585?w=1200&q=80",
