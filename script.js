@@ -3,10 +3,11 @@
    Requires React 18 + ReactDOM 18 (loaded via index.html)
    ========================================================= */
 
-const { useState, useRef } = React;
+const { useState, useRef, useEffect } = React;
 
 // ── Constants ───────────────────────────────────────────
-const ADMIN_PASSWORD = "2026";
+const ADMIN_PASSWORD = "Bhagyaradhi@2024";
+const STORAGE_KEY    = "bhagyaradhi_data";
 
 const defaultData = {
   heroImage:    "https://images.unsplash.com/photo-1562774053-701939374585?w=1200&q=80",
@@ -42,16 +43,33 @@ const COURSES = [
   { name: "B.Com (Tax)",       icon: "ti-receipt",       desc: "Specialised commerce programme with taxation & finance electives." },
 ];
 
-// ── Helper ───────────────────────────────────────────────
+// ── Helpers ──────────────────────────────────────────────
 function formatDate(iso) {
   if (!iso) return "TBA";
   const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 }
 
+function readFileAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload  = e => resolve(e.target.result);
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return { ...defaultData, ...JSON.parse(raw) };
+  } catch (_) {}
+  return defaultData;
+}
+
 // ── Main App ─────────────────────────────────────────────
 function App() {
-  const [data,          setData]          = useState(defaultData);
+  const [data,          setData]          = useState(loadData);
   const [activeSection, setActiveSection] = useState("Home");
   const [adminOpen,     setAdminOpen]     = useState(false);
   const [authed,        setAuthed]        = useState(false);
@@ -76,7 +94,7 @@ function App() {
 
   function openAdmin() {
     setAdminOpen(true);
-    if (authed) setEditData({ ...data });
+    if (authed) setEditData({ ...data, galleryImages: [...data.galleryImages] });
   }
 
   function handleLogin(e) {
@@ -84,7 +102,7 @@ function App() {
     if (pwInput === ADMIN_PASSWORD) {
       setAuthed(true);
       setPwError("");
-      setEditData({ ...data });
+      setEditData({ ...data, galleryImages: [...data.galleryImages] });
     } else {
       setPwError("Incorrect password. Please try again.");
     }
@@ -92,18 +110,48 @@ function App() {
 
   function handleSave() {
     setData({ ...editData });
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(editData)); } catch (_) {}
     setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setTimeout(() => setSaved(false), 2500);
   }
 
   function updateEdit(field, value) {
     setEditData(prev => ({ ...prev, [field]: value }));
   }
 
-  function updateGallery(idx, value) {
+  async function handleSingleFileUpload(field, file) {
+    if (!file) return;
+    try {
+      const dataUrl = await readFileAsDataURL(file);
+      setEditData(prev => ({ ...prev, [field]: dataUrl }));
+    } catch (_) {}
+  }
+
+  function updateGalleryUrl(idx, value) {
     const imgs = [...editData.galleryImages];
     imgs[idx] = value;
     setEditData(prev => ({ ...prev, galleryImages: imgs }));
+  }
+
+  async function handleGalleryFileUpload(idx, file) {
+    if (!file) return;
+    try {
+      const dataUrl = await readFileAsDataURL(file);
+      const imgs = [...editData.galleryImages];
+      imgs[idx] = dataUrl;
+      setEditData(prev => ({ ...prev, galleryImages: imgs }));
+    } catch (_) {}
+  }
+
+  function addGallerySlot() {
+    setEditData(prev => ({ ...prev, galleryImages: [...prev.galleryImages, ""] }));
+  }
+
+  function removeGallerySlot(idx) {
+    setEditData(prev => ({
+      ...prev,
+      galleryImages: prev.galleryImages.filter((_, i) => i !== idx),
+    }));
   }
 
   return (
@@ -117,14 +165,9 @@ function App() {
           </div>
           <span className="nav-logo-text">Bhagyaradhi</span>
         </div>
-
         <div className="nav-links">
           {NAV_LINKS.map(l => (
-            <span
-              key={l}
-              className={`nav-link${activeSection === l ? " active" : ""}`}
-              onClick={() => scrollTo(l)}
-            >
+            <span key={l} className={`nav-link${activeSection === l ? " active" : ""}`} onClick={() => scrollTo(l)}>
               {l}
             </span>
           ))}
@@ -138,7 +181,6 @@ function App() {
       <div ref={sectionRefs.Home} className="hero">
         <img src={data.heroImage} alt="Hero" className="hero-img" />
         <div className="hero-overlay" />
-
         <div className="hero-content">
           <div className="hero-badge">{data.heroTagline}</div>
           <h1 className="hero-title">{data.heroTitle}</h1>
@@ -148,7 +190,6 @@ function App() {
             <button className="btn-outline"  onClick={() => scrollTo("Contact")}>Contact Us</button>
           </div>
         </div>
-
         <div className="hero-admission-badge">
           <div className="hero-admission-label">Admissions Open</div>
           <div className="hero-admission-date">Apply by {formatDate(data.admissionDate)}</div>
@@ -169,7 +210,7 @@ function App() {
               make us a preferred choice for higher education in Telangana.
             </p>
             <div className="about-stats">
-              {[["2000+", "Alumni"], ["30+", "Faculty"], ["6", "Programmes"], ["98%", "Pass Rate"]].map(([v, l]) => (
+              {[["2000+","Alumni"],["30+","Faculty"],["6","Programmes"],["98%","Pass Rate"]].map(([v,l]) => (
                 <div key={l} className="stat">
                   <div className="stat-value">{v}</div>
                   <div className="stat-label">{l}</div>
@@ -214,7 +255,7 @@ function App() {
             <h2 className="section-title">Gallery</h2>
           </div>
           <div className="gallery-grid">
-            {data.galleryImages.map((img, i) => (
+            {data.galleryImages.filter(Boolean).map((img, i) => (
               <div key={i} className="gallery-item">
                 <img src={img} alt={`Gallery ${i + 1}`} className="gallery-img" />
               </div>
@@ -277,7 +318,7 @@ function App() {
       {/* ── FOOTER ──────────────────────────────────── */}
       <footer>
         <div className="footer-name">Bhagyaradhi Degree College</div>
-        © {new Date().getFullYear()} Bhagyaradhi Degree College, Hyderabad. All Rights Reserved.
+        {new Date().getFullYear()} Bhagyaradhi Degree College, Hyderabad. All Rights Reserved.
         <span className="footer-divider">|</span>
         <span className="footer-admin-link" onClick={openAdmin}>Admin Panel</span>
       </footer>
@@ -287,41 +328,30 @@ function App() {
         <div className="modal-overlay">
           <div className="modal-box">
 
-            {/* Modal Header */}
             <div className="modal-header">
               <div className="modal-header-left">
                 <i className="ti ti-settings" aria-hidden="true" />
                 <span className="modal-title">Admin Panel</span>
               </div>
-              <button
-                className="modal-close"
-                onClick={() => { setAdminOpen(false); setPwInput(""); setPwError(""); }}
-              >
+              <button className="modal-close" onClick={() => { setAdminOpen(false); setPwInput(""); setPwError(""); }}>
                 <i className="ti ti-x" aria-hidden="true" />
               </button>
             </div>
 
-            {/* Login */}
             {!authed ? (
               <div className="login-body">
                 <i className="ti ti-lock login-icon" aria-hidden="true" />
                 <h3>Admin Access</h3>
                 <p>Enter the admin password to continue</p>
                 <form onSubmit={handleLogin}>
-                  <input
-                    type="password"
-                    placeholder="Enter password"
-                    value={pwInput}
-                    onChange={e => setPwInput(e.target.value)}
-                    className="login-input"
-                  />
+                  <input type="password" placeholder="Enter password" value={pwInput}
+                    onChange={e => setPwInput(e.target.value)} className="login-input" />
                   {pwError && <div className="login-error">{pwError}</div>}
                   <br />
                   <button type="submit" className="btn-login">Login</button>
                 </form>
               </div>
 
-            /* Editor */
             ) : (
               <div className="editor-body">
                 <div className="editor-top">
@@ -333,11 +363,15 @@ function App() {
                   </div>
                 </div>
 
-                {/* Hero Section */}
+                {/* Hero */}
                 <Section title="Hero Section" icon="ti-photo">
-                  <Field label="Hero Image URL">
-                    <input className="input-field" value={editData.heroImage} onChange={e => updateEdit("heroImage", e.target.value)} />
-                    {editData.heroImage && <img src={editData.heroImage} alt="preview" className="img-preview" />}
+                  <Field label="Hero Image">
+                    <ImageUploadField
+                      value={editData.heroImage}
+                      onUrlChange={v => updateEdit("heroImage", v)}
+                      onFileChange={f => handleSingleFileUpload("heroImage", f)}
+                      previewClass="img-preview"
+                    />
                   </Field>
                   <Field label="Hero Title">
                     <input className="input-field" value={editData.heroTitle} onChange={e => updateEdit("heroTitle", e.target.value)} />
@@ -350,7 +384,7 @@ function App() {
                   </Field>
                 </Section>
 
-                {/* Important Dates */}
+                {/* Dates */}
                 <Section title="Important Dates" icon="ti-calendar">
                   <Field label="Admission Last Date">
                     <input type="date" className="input-field" value={editData.admissionDate} onChange={e => updateEdit("admissionDate", e.target.value)} />
@@ -368,23 +402,37 @@ function App() {
 
                 {/* About */}
                 <Section title="About Section" icon="ti-info-circle">
-                  <Field label="About Image URL">
-                    <input className="input-field" value={editData.aboutImage} onChange={e => updateEdit("aboutImage", e.target.value)} />
-                    {editData.aboutImage && <img src={editData.aboutImage} alt="preview" className="img-preview img-preview-about" />}
+                  <Field label="About Image">
+                    <ImageUploadField
+                      value={editData.aboutImage}
+                      onUrlChange={v => updateEdit("aboutImage", v)}
+                      onFileChange={f => handleSingleFileUpload("aboutImage", f)}
+                      previewClass="img-preview img-preview-about"
+                    />
                   </Field>
                   <Field label="Principal's Message">
-                    <textarea rows={3} className="input-field" value={editData.principalMessage} onChange={e => updateEdit("principalMessage", e.target.value)} />
+                    <textarea rows={3} className="input-field" value={editData.principalMessage}
+                      onChange={e => updateEdit("principalMessage", e.target.value)} />
                   </Field>
                 </Section>
 
                 {/* Gallery */}
                 <Section title="Gallery Images" icon="ti-layout-grid">
-                  {editData.galleryImages.map((img, i) => (
-                    <Field key={i} label={`Gallery Image ${i + 1} URL`}>
-                      <input className="input-field" value={img} onChange={e => updateGallery(i, e.target.value)} />
-                      {img && <img src={img} alt={`gallery ${i}`} className="img-preview img-preview-sm" />}
-                    </Field>
-                  ))}
+                  <div className="gallery-editor-grid">
+                    {editData.galleryImages.map((img, i) => (
+                      <GallerySlot
+                        key={i}
+                        index={i}
+                        value={img}
+                        onUrlChange={v => updateGalleryUrl(i, v)}
+                        onFileChange={f => handleGalleryFileUpload(i, f)}
+                        onRemove={() => removeGallerySlot(i)}
+                      />
+                    ))}
+                  </div>
+                  <button className="btn-add-gallery" onClick={addGallerySlot}>
+                    <i className="ti ti-plus" /> Add New Image
+                  </button>
                 </Section>
 
                 {/* Contact */}
@@ -406,6 +454,175 @@ function App() {
               </div>
             )}
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── GallerySlot ───────────────────────────────────────────
+function GallerySlot({ index, value, onUrlChange, onFileChange, onRemove }) {
+  const fileRef = useRef(null);
+  const [drag, setDrag] = useState(false);
+  const [tab,  setTab]  = useState("upload");
+
+  function handleDrop(e) {
+    e.preventDefault();
+    setDrag(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith("image/")) onFileChange(file);
+  }
+
+  function handleFileInput(e) {
+    const file = e.target.files[0];
+    if (file) onFileChange(file);
+    e.target.value = "";
+  }
+
+  const isUploaded = value && value.startsWith("data:");
+  const isUrl      = value && value.startsWith("http");
+
+  return (
+    <div className="gallery-slot">
+      <div className="gallery-slot-header">
+        <span className="gallery-slot-label">Image {index + 1}</span>
+        <button className="gallery-slot-remove" onClick={onRemove} title="Remove image">
+          <i className="ti ti-trash" />
+        </button>
+      </div>
+
+      <div className="upload-tabs">
+        <button className={`upload-tab${tab === "upload" ? " active" : ""}`} onClick={() => setTab("upload")}>
+          <i className="ti ti-upload" /> Upload
+        </button>
+        <button className={`upload-tab${tab === "url" ? " active" : ""}`} onClick={() => setTab("url")}>
+          <i className="ti ti-link" /> URL
+        </button>
+      </div>
+
+      {tab === "upload" && (
+        <div
+          className={`drop-zone${drag ? " drag-over" : ""}${value ? " has-image" : ""}`}
+          onDragOver={e => { e.preventDefault(); setDrag(true); }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={handleDrop}
+          onClick={() => fileRef.current?.click()}
+        >
+          {value ? (
+            <>
+              <img src={value} alt={`gallery ${index + 1}`} className="drop-zone-preview" />
+              <div className="drop-zone-replace"><i className="ti ti-refresh" /> Click or drag to replace</div>
+            </>
+          ) : (
+            <div className="drop-zone-empty">
+              <i className="ti ti-photo-plus" />
+              <span>Click to choose or drag &amp; drop</span>
+              <small>JPG · PNG · WEBP</small>
+            </div>
+          )}
+          <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleFileInput} />
+        </div>
+      )}
+
+      {tab === "url" && (
+        <div className="url-tab-body">
+          <input
+            className="input-field"
+            placeholder="https://example.com/photo.jpg"
+            value={isUrl ? value : ""}
+            onChange={e => onUrlChange(e.target.value)}
+          />
+          {isUrl && value && <img src={value} alt="url preview" className="img-preview img-preview-sm" />}
+        </div>
+      )}
+
+      {value && (
+        <div className="img-source-badge">
+          {isUploaded
+            ? <><i className="ti ti-device-floppy" /> Uploaded (saved in browser)</>
+            : <><i className="ti ti-link" /> External URL</>
+          }
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── ImageUploadField (Hero / About) ──────────────────────
+function ImageUploadField({ value, onUrlChange, onFileChange, previewClass }) {
+  const fileRef = useRef(null);
+  const [drag, setDrag] = useState(false);
+  const [mode, setMode] = useState("upload");
+
+  function handleDrop(e) {
+    e.preventDefault();
+    setDrag(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith("image/")) onFileChange(file);
+  }
+
+  function handleFileInput(e) {
+    const file = e.target.files[0];
+    if (file) onFileChange(file);
+    e.target.value = "";
+  }
+
+  const isUploaded = value && value.startsWith("data:");
+  const isUrl      = value && value.startsWith("http");
+
+  return (
+    <div>
+      <div className="upload-tabs" style={{ marginBottom: 8 }}>
+        <button className={`upload-tab${mode === "upload" ? " active" : ""}`} onClick={() => setMode("upload")}>
+          <i className="ti ti-upload" /> Upload File
+        </button>
+        <button className={`upload-tab${mode === "url" ? " active" : ""}`} onClick={() => setMode("url")}>
+          <i className="ti ti-link" /> Paste URL
+        </button>
+      </div>
+
+      {mode === "upload" && (
+        <div
+          className={`drop-zone drop-zone-sm${drag ? " drag-over" : ""}${value ? " has-image" : ""}`}
+          onDragOver={e => { e.preventDefault(); setDrag(true); }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={handleDrop}
+          onClick={() => fileRef.current?.click()}
+        >
+          {value ? (
+            <>
+              <img src={value} alt="preview" className="drop-zone-preview" />
+              <div className="drop-zone-replace"><i className="ti ti-refresh" /> Click or drag to replace</div>
+            </>
+          ) : (
+            <div className="drop-zone-empty">
+              <i className="ti ti-photo-plus" />
+              <span>Click to choose or drag &amp; drop</span>
+              <small>JPG · PNG · WEBP</small>
+            </div>
+          )}
+          <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleFileInput} />
+        </div>
+      )}
+
+      {mode === "url" && (
+        <div>
+          <input
+            className="input-field"
+            placeholder="https://example.com/photo.jpg"
+            value={isUrl ? value : ""}
+            onChange={e => onUrlChange(e.target.value)}
+          />
+          {isUrl && value && <img src={value} alt="url preview" className={previewClass} style={{ marginTop: 8 }} />}
+        </div>
+      )}
+
+      {value && (
+        <div className="img-source-badge" style={{ marginTop: 6 }}>
+          {isUploaded
+            ? <><i className="ti ti-device-floppy" /> Uploaded file (saved in browser)</>
+            : <><i className="ti ti-link" /> External URL</>
+          }
         </div>
       )}
     </div>
